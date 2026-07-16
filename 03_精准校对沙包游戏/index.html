@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>精准校对：弧形蓄力沙包游戏（大目标版）</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #eef2f3;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        h1 {
+            margin: 5px 0;
+            color: #333;
+            font-size: 24px;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border-radius: 12px;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #bae1ff, #e8f5e9);
+        }
+
+        /* 左上角悬浮面板 */
+        .ui-panel {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            pointer-events: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .score-display span {
+            color: #ff5722;
+            font-size: 22px;
+        }
+
+        /* 右上角滑块控制台 */
+        .settings-panel {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 10;
+            font-size: 12px;
+            color: #444;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 180px;
+        }
+
+        .settings-panel label {
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .settings-panel input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        /* 底部控制台 */
+        #control-panel {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 10px 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border: 1px solid #ddd;
+        }
+
+        .instructions {
+            margin-top: 8px;
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+            max-width: 600px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>动态调节：弧形蓄力沙包游戏</h1>
+    
+    <div id="game-container">
+        <!-- 得分显示 -->
+        <div class="ui-panel">
+            <div class="score-display">当前得分: <span id="score">0</span></div>
+            <div style="font-size: 13px; color: #777; margin-top: 5px;" id="feedback">移动鼠标瞄准，按住鼠标蓄力...</div>
+        </div>
+
+        <!-- 右上角调节滑块 -->
+        <div class="settings-panel" onmousedown="event.stopPropagation()">
+            <div>
+                <label>最大力度 (射程): <span id="val-force">13.0</span></label>
+                <input type="range" id="slider-force" min="8" max="22" step="0.5" value="13.0">
+            </div>
+            <div>
+                <label>弧度摆动速度: <span id="val-speed">0.015</span></label>
+                <input type="range" id="slider-speed" min="0.005" max="0.04" step="0.001" value="0.015">
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="480"></canvas>
+    </div>
+
+    <!-- 底部弧形控制器 -->
+    <div id="control-panel">
+        <canvas id="arcCanvas" width="300" height="130"></canvas>
+        <div style="font-size: 13px; color: #333; font-weight: bold; margin-top: 5px;" id="power-val">当前力度: 0%</div>
+    </div>
+
+    <div class="instructions">
+        <strong>提示说明：</strong><br>
+        1. 觉得扔得太远？觉得指针太快？可<strong>直接调整游戏右上角的滑动条</strong>实时改变手感；<br>
+        2. <strong>方向由鼠标决定</strong>：鼠标在画面中移动即可瞄准目标。<strong>按住左键蓄力，松开即可发射。</strong>
+    </div>
+
+    <script>
+        // 主画布
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const feedbackEl = document.getElementById('feedback');
+
+        // 底部弧形画布
+        const arcCanvas = document.getElementById('arcCanvas');
+        const actx = arcCanvas.getContext('2d');
+        const powerValEl = document.getElementById('power-val');
+
+        // 滑块元素
+        const sliderForce = document.getElementById('slider-force');
+        const valForce = document.getElementById('val-force');
+        const sliderSpeed = document.getElementById('slider-speed');
+        const valSpeed = document.getElementById('val-speed');
+
+        // 动态调控参数
+        let baseSpeed = parseFloat(sliderForce.value); // 最大力度
+        let swingSpeed = parseFloat(sliderSpeed.value); // 摆动速度
+
+        // 滑块数值监听
+        sliderForce.addEventListener('input', (e) => {
+            baseSpeed = parseFloat(e.target.value);
+            valForce.textContent = baseSpeed.toFixed(1);
+        });
+        sliderSpeed.addEventListener('input', (e) => {
+            swingSpeed = parseFloat(e.target.value);
+            valSpeed.textContent = swingSpeed.toFixed(3);
+        });
+
+        // 游戏状态
+        let score = 0;
+        let isCharging = false;
+        
+        // 弧度摆动：从 -45度 至 45度
+        let swingAngle = -Math.PI / 4; 
+        let swingDirection = 1; 
+
+        // 鼠标实时位置
+        let mouseX = 400;
+        let mouseY = 240;
+
+        // 沙包初始位置
+        const bagHome = { x: 400, y: 440, r: 16 };
+        
+        // 沙包属性
+        let sandbag = {
+            x: bagHome.x,
+            y: bagHome.y,
+            z: 0,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            active: false,
+            settled: false,
+            radius: bagHome.r
+        };
+
+        const gravity = 0.35; 
+
+        // 目标框定义 (已等比例放大尺寸，提升游戏易用性)
+        const targets = [
+            // 第一层 (50分) - 最顶部1个
+            { x: 400, y: 110, w: 100, h: 46, color: '#f44336', stroke: '#d32f2f', score: 50, label: '50分' },
+            
+            // 第二层 (30分) - 中间2个
+            { x: 300, y: 190, w: 115, h: 55, color: '#ffeb3b', stroke: '#fbc02d', score: 30, label: '30分' },
+            { x: 500, y: 190, w: 115, h: 55, color: '#ffeb3b', stroke: '#fbc02d', score: 30, label: '30分' },
+            
+            // 第三层 (10分) - 底部3个
+            { x: 200, y: 280, w: 130, h: 60, color: '#2196f3', stroke: '#1976d2', score: 10, label: '10分' },
+            { x: 400, y: 280, w: 130, h: 60, color: '#2196f3', stroke: '#1976d2', score: 10, label: '10分' },
+            { x: 600, y: 280, w: 130, h: 60, color: '#2196f3', stroke: '#1976d2', score: 10, label: '10分' }
+        ];
+
+        // 捕获鼠标位置决定投掷方向
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+
+        // 鼠标按下与松开发射
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && !sandbag.active) {
+                isCharging = true;
+                feedbackEl.textContent = "正在精准蓄力中...";
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (isCharging) {
+                isCharging = false;
+                launchSandbag();
+            }
+        });
+
+        // 弧度转力度算法（正中间 0 弧度 = 1.0 满力；两边缘为 0.15 极小力）
+        function getPowerRatio(angle) {
+            const maxAngle = Math.PI / 4;
+            const deviation = Math.abs(angle) / maxAngle; // 0 (中间) 到 1 (两侧)
+            return 1.0 - (deviation * 0.85); 
+        }
+
+        // 发射沙包
+        function launchSandbag() {
+            sandbag.active = true;
+            sandbag.settled = false;
+
+            // 1. 获取方向：由鼠标和沙包原点的连线角度决定
+            const dx = mouseX - bagHome.x;
+            const dy = mouseY - bagHome.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            // 2. 获取力度比例
+            const powerRatio = getPowerRatio(swingAngle);
+            
+            // 采用滑块设置的最大速度 (baseSpeed) 进行力度折算
+            const actualSpeed = baseSpeed * (0.3 + powerRatio * 0.7); 
+
+            // 3. 物理分速度计算
+            sandbag.vx = (dx / distance) * actualSpeed;
+            sandbag.vy = (dy / distance) * actualSpeed * 0.75; 
+            
+            // 4. 垂直高度速度 Z 的最大峰值也同步按比例调节，以适应低射程和高射程
+            sandbag.vz = 3.5 + powerRatio * (baseSpeed * 0.6); 
+
+            feedbackEl.textContent = "沙包已投出！";
+        }
+
+        function resetSandbag() {
+            sandbag.x = bagHome.x;
+            sandbag.y = bagHome.y;
+            sandbag.z = 0;
+            sandbag.vx = 0;
+            sandbag.vy = 0;
+            sandbag.vz = 0;
+            sandbag.active = false;
+            sandbag.settled = false;
+            feedbackEl.textContent = "移动鼠标瞄准，按住左键蓄力...";
+        }
+
+        // 结算得分
+        function checkScores() {
+            let hit = false;
+            for (let i = 0; i < targets.length; i++) {
+                const t = targets[i];
+                const rx = t.w / 2;
+                const ry = t.h / 2;
+                const dx = sandbag.x - t.x;
+                const dy = sandbag.y - t.y;
+
+                // 碰撞判定：椭圆区域
+                if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1.0) {
+                    score += t.score;
+                    scoreEl.textContent = score;
+                    feedbackEl.textContent = `正中目标！砸中 ${t.label} 框！+${t.score}分`;
+                    hit = true;
+                    break;
+                }
+            }
+
+            if (!hit) {
+                feedbackEl.textContent = "落点在框外，未得分。";
+            }
+
+            setTimeout(resetSandbag, 1800);
+        }
+
+        // 数据更新
+        function update() {
+            // 1. 指针周期运动 (速度直接由 swingSpeed 滑块实时调配)
+            if (isCharging) {
+                swingAngle += swingDirection * swingSpeed;
+                
+                const limit = Math.PI / 4;
+                if (swingAngle >= limit) {
+                    swingAngle = limit;
+                    swingDirection = -1;
+                } else if (swingAngle <= -limit) {
+                    swingAngle = -limit;
+                    swingDirection = 1;
+                }
+
+                // 计算显示百分比
+                const powerPercent = Math.floor(getPowerRatio(swingAngle) * 100);
+                let hotZone = "";
+                if (powerPercent >= 95) hotZone = " (🔥 完美时机！)";
+                else if (powerPercent >= 80) hotZone = " (良好)";
+                else hotZone = " (轻投)";
+                powerValEl.textContent = `当前力度: ${powerPercent}%${hotZone}`;
+            }
+
+            // 2. 沙包飞行
+            if (sandbag.active && !sandbag.settled) {
+                sandbag.x += sandbag.vx;
+                sandbag.y += sandbag.vy;
+                sandbag.z += sandbag.vz;
+                sandbag.vz -= gravity; 
+
+                // 落地判定
+                if (sandbag.z <= 0) {
+                    sandbag.z = 0;
+                    sandbag.settled = true;
+                    checkScores();
+                }
+            }
+        }
+
+        // 绘制控制台弧形面板
+        function drawControlArc() {
+            actx.clearRect(0, 0, arcCanvas.width, arcCanvas.height);
+            
+            const cx = 150; 
+            const cy = 110; 
+            const radius = 90; 
+
+            // 1. 绘制力度带背景 (两边蓝、中间红)
+            actx.save();
+            actx.beginPath();
+            actx.moveTo(cx, cy);
+            actx.arc(cx, cy, radius, -Math.PI*3/4, -Math.PI/4);
+            actx.closePath();
+            
+            const colorGrad = actx.createLinearGradient(cx - 60, cy, cx + 60, cy);
+            colorGrad.addColorStop(0, '#2196f3'); // 左：弱
+            colorGrad.addColorStop(0.5, '#f44336'); // 中：强
+            colorGrad.addColorStop(1, '#2196f3'); // 右：弱
+            
+            actx.fillStyle = colorGrad;
+            actx.globalAlpha = 0.2;
+            actx.fill();
+            actx.restore();
+
+            // 2. 绘制圆弧轮廓
+            actx.strokeStyle = '#ccc';
+            actx.lineWidth = 3;
+            actx.beginPath();
+            actx.arc(cx, cy, radius, -Math.PI*3/4, -Math.PI/4);
+            actx.stroke();
+
+            // 绘制正中间红线标尺
+            actx.strokeStyle = '#f44336';
+            actx.lineWidth = 2;
+            actx.beginPath();
+            actx.moveTo(cx, cy - radius - 6);
+            actx.lineTo(cx, cy - radius + 6);
+            actx.stroke();
+
+            // 3. 绘制动态力度针
+            actx.save();
+            actx.translate(cx, cy);
+            actx.rotate(swingAngle); 
+            
+            // 指针主干色 (越接近完美蓄力越红)
+            const isPerfect = Math.abs(swingAngle) < 0.05;
+            actx.strokeStyle = isPerfect ? '#ff2a00' : '#2196f3';
+            actx.lineWidth = isPerfect ? 6 : 4;
+            actx.lineCap = 'round';
+
+            actx.beginPath();
+            actx.moveTo(0, 0);
+            actx.lineTo(0, -radius);
+            actx.stroke();
+
+            // 指针尖端圆点
+            actx.fillStyle = actx.strokeStyle;
+            actx.beginPath();
+            actx.arc(0, -radius, isPerfect ? 8 : 6, 0, Math.PI * 2);
+            actx.fill();
+            actx.restore();
+
+            // 中心轴盖
+            actx.fillStyle = '#333';
+            actx.beginPath();
+            actx.arc(cx, cy, 8, 0, Math.PI * 2);
+            actx.fill();
+        }
+
+        // 绘制主场景
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 3D透视线
+            ctx.strokeStyle = 'rgba(0,0,0,0.03)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(80, 480); ctx.lineTo(280, 60);
+            ctx.moveTo(720, 480); ctx.lineTo(520, 60);
+            ctx.stroke();
+
+            // 1. 绘制各层目标框
+            targets.forEach(t => {
+                ctx.save();
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
+                ctx.shadowBlur = 6;
+                ctx.shadowOffsetY = 4;
+
+                ctx.fillStyle = t.color;
+                ctx.strokeStyle = t.stroke;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.ellipse(t.x, t.y, t.w / 2, t.h / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 内装饰圈
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.beginPath();
+                ctx.ellipse(t.x, t.y, t.w / 3, t.h / 3, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                
+                // 写分数
+                ctx.fillStyle = '#222';
+                ctx.font = 'bold 13px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(t.label, t.x, t.y);
+            });
+
+            // 2. 绘制投掷方向暗示轨迹线 (由鼠标实时位置决定方向)
+            if (!sandbag.active) {
+                ctx.save();
+                ctx.strokeStyle = isCharging ? 'rgba(244, 67, 54, 0.5)' : 'rgba(33, 150, 243, 0.35)';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([5, 7]);
+                ctx.beginPath();
+                ctx.moveTo(bagHome.x, bagHome.y);
+                ctx.lineTo(mouseX, mouseY);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3. 绘制沙包
+            if (sandbag.active) {
+                // 地面阴影
+                ctx.save();
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+                ctx.beginPath();
+                const shadowRadius = Math.max(4, sandbag.radius * (1 - sandbag.z / 250));
+                ctx.ellipse(sandbag.x, sandbag.y, shadowRadius, shadowRadius * 0.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 实体沙包 (Z轴高度渲染)
+                ctx.save();
+                const scaleSize = sandbag.radius * (1 + sandbag.z / 180);
+                const drawY = sandbag.y - sandbag.z; 
+
+                const gradient = ctx.createRadialGradient(
+                    sandbag.x - scaleSize/3, drawY - scaleSize/3, scaleSize/10,
+                    sandbag.x, drawY, scaleSize
+                );
+                gradient.addColorStop(0, '#ff9800');
+                gradient.addColorStop(0.8, '#e65100');
+                gradient.addColorStop(1, '#5d4037');
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(sandbag.x, drawY, scaleSize, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 十字针线
+                ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(sandbag.x - scaleSize, drawY);
+                ctx.lineTo(sandbag.x + scaleSize, drawY);
+                ctx.moveTo(sandbag.x, drawY - scaleSize);
+                ctx.lineTo(sandbag.x, drawY + scaleSize);
+                ctx.stroke();
+                ctx.restore();
+            } else {
+                // 待机沙包
+                ctx.save();
+                const gradient = ctx.createRadialGradient(
+                    bagHome.x - 4, bagHome.y - 4, 2,
+                    bagHome.x, bagHome.y, bagHome.r
+                );
+                gradient.addColorStop(0, '#ff9800');
+                gradient.addColorStop(0.8, '#e65100');
+                gradient.addColorStop(1, '#5d4037');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(bagHome.x, bagHome.y, bagHome.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 引擎循环
+        function loop() {
+            update();
+            draw();
+            drawControlArc();
+            requestAnimationFrame(loop);
+        }
+
+        loop();
+    </script>
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>puzzly Team Studio</title>
+    <style>
+        :root {
+            --primary-color: #6c5ce7;
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-color: #2d3436;
+            --placeholder-color: #dfe6e9;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 顶部导航与团队名 */
+        header {
+            text-align: center;
+            margin-top: 50px;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 3.5rem;
+            font-weight: 900;
+            margin: 0;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: lowercase;
+        }
+
+        header p {
+            color: #7f8c8d;
+            font-size: 1.1rem;
+            margin-top: 5px;
+        }
+
+        /* 主容器 */
+        .container {
+            width: 90%;
+            max-width: 1000px;
+            display: flex;
+            flex-direction: column;
+            gap: 50px;
+            flex: 1;
+        }
+
+        /* 成员板块 (3个头像+长方体简介) */
+        .team-section {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            justify-content: center;
+        }
+
+        .member-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 30px 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .member-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(108, 92, 231, 0.1);
+        }
+
+        /* 空白头像 */
+        .avatar-placeholder {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+            margin-bottom: 25px;
+            position: relative;
+            overflow: hidden;
+            border: 4px solid #fff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+
+        /* 给空头像加一个隐约的现代极简人像轮廓 */
+        .avatar-placeholder::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 35px;
+            background: #94a3b8;
+            border-radius: 30px 30px 0 0;
+        }
+        .avatar-placeholder::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 32px;
+            height: 32px;
+            background: #94a3b8;
+            border-radius: 50%;
+        }
+
+        /* 长方体简介占位线 */
+        .bio-rectangles {
+            width: 80%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .rect-line {
+            height: 12px;
+            background-color: var(--placeholder-color);
+            border-radius: 6px;
+        }
+
+        /* 让长方体宽度不一，看起来更像真实的个人简介排版 */
+        .rect-line.long { width: 100%; }
+        .rect-line.medium { width: 85%; align-self: center; }
+        .rect-line.short { width: 60%; align-self: center; }
+
+        /* 游戏项目展示板块 */
+        .games-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .games-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #2d3436;
+            border-left: 5px solid var(--primary-color);
+            padding-left: 12px;
+            margin-bottom: 10px;
+        }
+
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 25px;
+        }
+
+        .game-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid rgba(0,0,0,0.02);
+        }
+
+        .game-info h3 {
+            margin: 0 0 10px 0;
+            font-size: 1.3rem;
+            color: #2d3436;
+        }
+
+        .game-info p {
+            margin: 0 0 20px 0;
+            font-size: 0.95rem;
+            color: #636e72;
+            line-height: 1.6;
+        }
+
+        .play-btn {
+            display: inline-block;
+            align-self: flex-start;
+            padding: 10px 22px;
+            background-color: var(--primary-color);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: background 0.2s ease, transform 0.1s ease;
+        }
+
+        .play-btn:hover {
+            background-color: #5b4bc4;
+            transform: scale(1.02);
+        }
+
+        /* 页脚 */
+        footer {
+            margin-top: 60px;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        footer .by-puzzly {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.1rem;
+            color: #b2bec3;
+            letter-spacing: 1px;
+            font-weight: bold;
+        }
+
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            .team-section {
+                grid-template-columns: 1fr;
+            }
+            .games-grid {
+                grid-template-columns: 1fr;
+            }
+            header h1 {
+                font-size: 2.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>puzzly</h1>
+        <p>探索奇妙脑力，拼凑无限创意</p>
+    </header>
+
+    <div class="container">
+        <!-- 成员简介版块 -->
+        <section class="team-section">
+            <!-- 成员 1 -->
+            <div class="member-card">
+                <div class="avatar-placeholder"></div>
+                <div class="bio-rectangles">
+                    <div class="rect-line long"></div>
+                    <div class="rect-line medium"></div>
+                    <div class="rect-line short"></div>
+                </div>
+            </div>
+
+            <!-- 成员 2 -->
+            <div class="member-card">
+                <div class="avatar-placeholder"></div>
+                <div class="bio-rectangles">
+                    <div class="rect-line long"></div>
+                    <div class="rect-line short"></div>
+                    <div class="rect-line medium"></div>
+                </div>
+            </div>
+
+            <!-- 成员 3 -->
+            <div class="member-card">
+                <div class="avatar-placeholder"></div>
+                <div class="bio-rectangles">
+                    <div class="rect-line medium"></div>
+                    <div class="rect-line long"></div>
+                    <div class="rect-line short"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 游戏作品版块 -->
+        <section class="games-section">
+            <div class="games-title">团队游戏作品</div>
+            <div class="games-grid">
+                
+                <!-- 游戏 1 -->
+                <div class="game-card">
+                    <div class="game-info">
+                        <h3>🦊 狐与羽毛拼图</h3>
+                        <p>解开大自然与森林密语的精致拼图游戏。控制小狐狸收集飘落的羽毛，通过巧妙的几何重组，拼接出一段又一段扣人心弦的旅途画卷。</p>
+                    </div>
+                    <a href="02_童话拼图与找不同/index.html" class="play-btn">立即体验</a>
+                </div>
+
+                <!-- 游戏 2 -->
+                <div class="game-card">
+                    <div class="game-info">
+                        <h3>🎯 弧形蓄力沙包游戏（大目标版）</h3>
+                        <p>融合物理抛物线手感的精准投掷挑战[cite: 1]！右上角配备实时自定义控制面板，可随心调节最大物理力度和指针摆动速度，配合宽大的圆形靶标，快来秀出你的神射技巧[cite: 1]。</p>
+                    </div>
+                    <!-- 这里已修改为直接跳转到 Team3 目录下的 precision-sandbag.html -->
+                    <a href="03_精准校对沙包游戏/index.html" class="play-btn">立即体验</a>
+                </div>
+
+            </div>
+        </section>
+    </div>
+
+    <!-- 底部标识 -->
+    <footer>
+        <div class="by-puzzly">......by puzzly</div>
+    </footer>
+
+</body>
+</html>
