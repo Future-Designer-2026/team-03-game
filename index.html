@@ -120,6 +120,24 @@
             border-radius: 50%;
         }
 
+        .portfolio-avatar {
+            display: grid;
+            place-items: center;
+            text-decoration: none;
+        }
+        .portfolio-avatar .avatar-placeholder {
+            background: linear-gradient(135deg, #7c6ee6, #4d3f9d);
+            cursor: pointer;
+        }
+        .portfolio-avatar .avatar-placeholder::before { background: #dad5ff; }
+        .portfolio-avatar .avatar-placeholder::after { background: #faf9ff; }
+        .portfolio-avatar span {
+            margin-top: 12px;
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 14px;
+        }
+
         /* 长方体简介占位线 */
         .bio-rectangles {
             width: 80%;
@@ -265,7 +283,10 @@
 
             <!-- 成员 3 -->
             <div class="member-card">
-                <div class="avatar-placeholder"></div>
+                <a class="portfolio-avatar" href="file:///C:/Users/ethan/Downloads/index.html" title="打开个人作品集">
+                    <div class="avatar-placeholder"></div>
+                    <span>个人作品集 ↗</span>
+                </a>
                 <div class="bio-rectangles">
                     <div class="rect-line medium"></div>
                     <div class="rect-line long"></div>
